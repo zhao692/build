@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#e9e2d6" />
+  <title>清缘之邀 · 建筑模型与生成过程</title>
+  <meta name="description" content="清缘之邀：依据一层 / 二层平面图与泡沫模型照片转译的三维互动网页，可旋转观察建筑并按七个阶段回放它的形成过程。" />
+  <meta name="author" content="西藏大学 于桐翔；钊" />
+  <style>/*__CSS__*/</style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene" aria-label="可旋转的三维建筑模型"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <div class="grain" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 36 36" aria-hidden="true">
+          <rect x="4" y="23" width="28" height="8" rx="1.2" />
+          <rect x="4" y="13" width="20" height="7" rx="1.2" />
+          <rect x="4" y="4" width="12" height="6" rx="1.2" />
+        </svg>
+        <div class="brand-text">
+          <strong>清缘之邀</strong>
+          <span>QINGYUAN · 建筑模型研究</span>
+        </div>
+      </div>
+      <nav class="top-actions" aria-label="页面操作">
+        <button id="walkBtn" class="pill-btn walk-btn" type="button" aria-label="进入第一人称漫游" title="第一人称漫游：WASD 移动 · 鼠标转向 · F 开关门 · Q 切换楼层">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="4.2" r="2.1"/><path d="M3.5 13.6c.4-2.7 2.2-4.3 4.5-4.3s4.1 1.6 4.5 4.3"/></svg>
+          <span class="btn-label">漫游</span>
+        </button>
+        <button id="photosBtn" class="pill-btn" type="button" aria-label="打开参考照片" title="查看参考照片与二层平面图">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.6"/><circle cx="5.7" cy="6.2" r="1.1"/><path d="M2.6 11.2 6 8.2l2.5 2.3 2-1.8 3 2.5"/></svg>
+          <span class="btn-label">参考照片</span>
+        </button>
+        <button id="nightBtn" class="pill-btn" type="button" aria-pressed="false" aria-label="切换日景与暮色" title="切换日景 / 暮色">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.3 9.7A5.7 5.7 0 0 1 6.3 2.7a5.7 5.7 0 1 0 7 7z"/></svg>
+          <span class="btn-label">暮色</span>
+        </button>
+        <button id="rotateBtn" class="pill-btn" type="button" aria-pressed="false" aria-label="自动旋转视角" title="自动旋转视角">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 8a5.2 5.2 0 1 1-1.7-3.8"/><path d="M13.6 2.4v3.7h-3.7"/></svg>
+          <span class="btn-label">旋转</span>
+        </button>
+        <button id="resetBtn" class="pill-btn" type="button" aria-label="重置视角" title="回到默认视角">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 8a5.2 5.2 0 1 0 1.6-3.7"/><path d="M2.4 2.4v3.7h3.7"/></svg>
+          <span class="btn-label">重置</span>
+        </button>
+        <button id="panelToggle" class="pill-btn panel-toggle" type="button" aria-expanded="false" aria-label="打开视图面板" title="打开视图面板">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/><circle cx="5.8" cy="4.5" r="1.3" class="fill-dot"/><circle cx="10.2" cy="8" r="1.3" class="fill-dot"/><circle cx="6.8" cy="11.5" r="1.3" class="fill-dot"/></svg>
+          <span class="btn-label">视图</span>
+        </button>
+      </nav>
+    </header>
+
+    <section class="hero" id="hero" aria-live="polite">
+      <div class="hero-kicker">
+        <span>生成阶段</span>
+        <span class="hero-sep"></span>
+        <span class="hero-en" id="heroEn">DETAILS</span>
+        <div class="hero-count"><span id="heroIndex">07</span><span class="hero-total" id="heroTotal">/ 07</span></div>
+      </div>
+      <div class="hero-title-row">
+        <h1 id="heroTitle">细部</h1>
+      </div>
+      <p class="hero-desc" id="heroDesc"></p>
+      <dl class="facts" id="heroFacts"></dl>
+      <p class="hero-foot">依据泡沫模型照片转译 · 非测绘级复原</p>
+    </section>
+
+    <aside class="panel" id="panel" aria-label="视图控制">
+      <div class="panel-head">
+        <div><strong>视图</strong><span>VIEW</span></div>
+        <button id="panelClose" class="panel-close" type="button" aria-label="关闭视图面板">×</button>
+      </div>
+
+      <div class="control">
+        <div class="control-label"><span>剖切高度</span><output id="cutOut" class="is-off">关闭</output></div>
+        <input id="cut" class="range" type="range" min="0.8" max="8" step="0.1" value="8" aria-label="剖切高度" />
+        <div class="range-meta"><span>0.8 m</span><span>8.0 m</span></div>
+      </div>
+
+      <div class="control">
+        <div class="control-label"><span>空间标注</span></div>
+        <button id="labelsBtn" class="toggle-row" type="button" aria-pressed="true">
+          <span class="toggle-dot"></span>
+          <span class="toggle-text">在模型上显示标注</span>
+          <span class="toggle-state">开</span>
+        </button>
+      </div>
+
+      <div class="control">
+        <div class="control-label"><span>镜头预设</span></div>
+        <div class="view-grid">
+          <button class="view-btn" data-view="bird" type="button">鸟瞰</button>
+          <button class="view-btn" data-view="south" type="button">南立面</button>
+          <button class="view-btn" data-view="north" type="button">北立面</button>
+          <button class="view-btn" data-view="top" type="button">俯视</button>
+        </div>
+      </div>
+
+      <p class="panel-note">拖动旋转 · 滚轮缩放 · 右键平移<br />点击底部阶段可跳转，拖动进度条回放。<br />点顶部「漫游」可进入建筑内部第一人称游览。</p>
+    </aside>
+    <div class="panel-scrim" id="panelScrim"></div>
+
+    <div class="compass" aria-hidden="true">
+      <div class="compass-ring">
+        <span class="compass-n">N</span>
+        <span class="compass-arrow" id="compassArrow"></span>
+      </div>
+      <span class="compass-label">北</span>
+    </div>
+
+    <div class="hotspots" id="hotspots" aria-label="空间标注"></div>
+    <div class="hint" id="hint">拖动旋转 · 滚轮缩放 · 点击 ▶ 观看生成过程 · 点「漫游」进入室内</div>
+
+    <footer class="timeline" aria-label="生成过程时间轴">
+      <button class="play-btn" id="playBtn" type="button" aria-label="播放生成过程" title="播放生成过程">
+        <svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.2 5.2v13.6L19 12z" /></svg>
+        <svg class="ico-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.8" y="5" width="3.6" height="14" rx="1" /><rect x="13.6" y="5" width="3.6" height="14" rx="1" /></svg>
+      </button>
+      <div class="timeline-main">
+        <div class="track" id="track">
+          <div class="track-fill" id="trackFill"></div>
+          <input id="scrub" class="scrub" type="range" min="0" max="1000" step="1" value="1000" aria-label="生成过程进度" />
+        </div>
+        <div class="stage-labels" id="stageLabels"></div>
+      </div>
+      <div class="timecode">
+        <div><span id="timeStage">07</span><small>/ 07</small></div>
+        <em id="timeLabel">0:20</em>
+      </div>
+    </footer>
+
+    <p class="credit">ARCHITECTURE MODEL · GENERATIVE PROCESS · 2026</p>
+  </div>
+
+  <div class="modal" id="photoModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="photoModalTitle">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel">
+      <div class="modal-head">
+        <div><span class="modal-kicker">REFERENCE</span><h2 id="photoModalTitle">参考照片</h2></div>
+        <button class="modal-close" type="button" data-close aria-label="关闭参考照片">×</button>
+      </div>
+      <p class="modal-lead">前五张是泡沫模型照片，是这次三维转译的外形依据；下面两张是一层 / 二层平面图（总宽 18000、进深 21900），用来校准体量、房间与庭院。二层平面图按要求暂不启用，保留为下一阶段“交互平面图”的数据源。两片屋面均按“不上人平屋面”处理。</p>
+      <h3 class="photo-subhead">模型照片 <span>MODEL</span></h3>
+      <div class="photo-grid" id="photoGrid"></div>
+      <h3 class="photo-subhead">平面图 <span>PLANS</span></h3>
+      <div class="photo-grid photo-grid-plans" id="planGrid"></div>
+      <div class="modal-credits" aria-label="制作信息">
+        <span class="credits-title">CREDITS / 制作</span>
+        <div><span>项目 / 模型</span><strong>西藏大学 · 于桐翔</strong></div>
+        <div><span>网页 / 三维转译</span><strong>钊</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="fps-hud" id="fpsHud" aria-hidden="true">
+    <div class="fps-top">
+      <div class="fps-loc">
+        <span class="fps-tag">FIRST-PERSON</span>
+        <strong id="fpsFloor">1F</strong>
+        <span class="fps-sep"></span>
+        <span id="fpsLocation">主入口庭院</span>
+      </div>
+      <button id="fpsExit" class="fps-exit" type="button">退出漫游 <kbd>Esc</kbd></button>
+    </div>
+    <div class="fps-crosshair" aria-hidden="true"></div>
+    <div class="fps-prompt" id="fpsPrompt"><kbd>F</kbd><span id="fpsPromptText">打开 · 主入口门</span></div>
+    <div class="fps-lockhint">点击画面锁定鼠标，开始第一人称漫游</div>
+    <div class="fps-help">
+      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span>
+      <span><kbd>鼠标</kbd> 转向</span>
+      <span><kbd>Shift</kbd> 加速</span>
+      <span><kbd>F</kbd> 开关门</span>
+      <span><kbd>Q</kbd> 切换楼层</span>
+      <span><kbd>Esc</kbd> 退出</span>
+    </div>
+  </div>
+
+  <div class="curtain" id="curtain">
+    <div class="curtain-inner">
+      <span class="curtain-kicker">ARCHITECTURE MODEL</span>
+      <div class="curtain-title">清缘之邀</div>
+      <div class="curtain-line"></div>
+      <span class="curtain-sub" id="curtainMsg">正在搭建模型…</span>
+    </div>
+  </div>
+
+  <script>/*__JS__*/</script>
+</body>
+</html>

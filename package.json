@@ -1,0 +1,13 @@
+{
+  "name": "qingyuan-invitation",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "清缘之邀 · 依据一层 / 二层平面图与泡沫模型照片转译的三维互动网页（建筑展示 + 七阶段生成过程 + 第一人称漫游）",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2"
+  }
+}
